@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Proxy</title>
+  <style>
+    /* ── Theme variables ── */
+    :root[data-theme="dark"] {
+      --bg:          #0f0f1a;
+      --bg-header:   #161625;
+      --bg-card:     #1c1c30;
+      --bg-input:    #12121f;
+      --border:      #2a2a45;
+      --border-focus:#7c5cfc;
+      --text:        #e4e4f0;
+      --text-dim:    #7a7a9e;
+      --text-muted:  #50506a;
+      --accent:      #7c5cfc;
+      --accent-hover:#6344e0;
+      --accent2:     #3b82f6;
+      --accent2-hover:#2563eb;
+      --danger:      #ef4444;
+      --glass:       rgba(28,28,48,.65);
+      --shadow:      rgba(0,0,0,.5);
+      --kbd-bg:      #2a2a45;
+      --toggle-bg:   #2a2a45;
+      --toggle-knob: #7c5cfc;
+    }
+    :root[data-theme="light"] {
+      --bg:          #f0f2f5;
+      --bg-header:   #ffffff;
+      --bg-card:     #ffffff;
+      --bg-input:    #f5f6f8;
+      --border:      #d8dce3;
+      --border-focus:#7c5cfc;
+      --text:        #1a1a2e;
+      --text-dim:    #5a5a7a;
+      --text-muted:  #9090a8;
+      --accent:      #7c5cfc;
+      --accent-hover:#6344e0;
+      --accent2:     #3b82f6;
+      --accent2-hover:#2563eb;
+      --danger:      #dc2626;
+      --glass:       rgba(255,255,255,.75);
+      --shadow:      rgba(0,0,0,.08);
+      --kbd-bg:      #e8e8f0;
+      --toggle-bg:   #d8dce3;
+      --toggle-knob: #7c5cfc;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background .3s, color .3s;
+    }
+
+    /* ── Header / Toolbar ── */
+    header {
+      background: var(--bg-header);
+      padding: 8px 16px;
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 1px 12px var(--shadow);
+      z-index: 100;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .logo svg { width: 22px; height: 22px; }
+    .logo span {
+      font-size: 1.05rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── URL bar ── */
+    .url-bar {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 6px;
+      transition: border-color .2s, box-shadow .2s;
+      min-width: 0;
+    }
+    .url-bar:focus-within {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(124,92,252,.15);
+    }
+    .url-bar input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: .9rem;
+      padding: 6px 8px;
+      outline: none;
+      min-width: 0;
+    }
+    .url-bar input::placeholder { color: var(--text-muted); }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 7px 16px;
+      border: none;
+      border-radius: 7px;
+      font-size: .82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); }
+    .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .btn-blue { background: var(--accent2); }
+    .btn-blue:hover { background: var(--accent2-hover); transform: translateY(-1px); }
+    .btn:disabled { opacity: .5; cursor: wait; transform: none; }
+    .btn:active { transform: translateY(0); }
+
+    /* ── Pill toggle (Direct / Fetch) ── */
+    .pill-toggle {
+      display: flex;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .pill-toggle button {
+      padding: 6px 13px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: .75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .pill-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .pill-toggle button:not(.active):hover {
+      color: var(--text);
+    }
+
+    /* ── Bookmarks ── */
+    .bookmark-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-ghost {
+      background: var(--bg-input);
+      color: var(--text-dim);
+      border: 1.5px solid var(--border);
+    }
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: var(--border-focus);
+    }
+    .bookmarks-panel {
+      position: fixed;
+      top: 58px;
+      right: 14px;
+      width: 340px;
+      max-height: 60vh;
+      overflow: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 28px var(--shadow);
+      z-index: 300;
+      padding: 10px;
+    }
+    .bookmarks-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+      color: var(--text-dim);
+      font-size: .82rem;
+      font-weight: 700;
+    }
+    .bookmarks-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bookmark-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      align-items: center;
+    }
+    .bookmark-title {
+      font-size: .82rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bookmark-url {
+      grid-column: 1 / -1;
+      font-size: .72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bookmark-actions-row {
+      display: flex;
+      gap: 6px;
+    }
+    .bookmark-empty {
+      color: var(--text-muted);
+      font-size: .8rem;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    /* ── Theme switch ── */
+    .theme-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .theme-switch input { display: none; }
+    .theme-switch label {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--toggle-bg);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background .3s;
+      position: relative;
+    }
+    .theme-switch label::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--toggle-knob);
+      top: 3px;
+      left: 3px;
+      transition: transform .3s;
+      box-shadow: 0 1px 4px rgba(0,0,0,.2);
+    }
+    .theme-switch input:checked + label::after {
+      transform: translateX(20px);
+    }
+    .theme-icon {
+      position: absolute;
+      top: 3px;
+      font-size: .7rem;
+      pointer-events: none;
+      z-index: 1;
+      line-height: 18px;
+    }
+    .theme-icon.sun  { left: 4px; }
+    .theme-icon.moon { right: 4px; }
+
+    /* ── Content ── */
+    #content-frame {
+      flex: 1;
+      border: none;
+      background: #fff;
+      display: none;
+    }
+    #logo-btn { cursor: pointer; }
+    .logo-img {
+      height: 32px;
+      width: 32px;
+      border-radius: 8px;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: .72rem;
+    }
+
+    /* ── Landing page ── */
+    .landing {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 30px 20px;
+      background: var(--bg);
+      transition: background .3s;
+    }
+    .landing-icon {
+      width: 72px;
+      height: 72px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 30px rgba(124,92,252,.25);
+    }
+    .landing-icon svg { width: 36px; height: 36px; fill: #fff; }
+
+    .landing h2 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .landing-cards {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 640px;
+    }
+    .landing-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 22px;
+      width: 190px;
+      text-align: center;
+      transition: transform .2s, box-shadow .2s, background .3s, border-color .3s;
+    }
+    .landing-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 20px var(--shadow);
+    }
+    .landing-card .card-icon {
+      font-size: 1.6rem;
+      margin-bottom: 8px;
+    }
+    .landing-card h3 {
+      font-size: .9rem;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+    .landing-card p {
+      font-size: .78rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .landing kbd {
+      background: var(--kbd-bg);
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: .8rem;
+      color: var(--text-dim);
+      font-family: inherit;
+      border: 1px solid var(--border);
+    }
+
+    .shortcuts {
+      font-size: .82rem;
+      color: var(--text-muted);
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* ── Status bar ── */
+    #status-bar {
+      background: var(--bg-header);
+      padding: 4px 16px;
+      font-size: .75rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      transition: background .3s, color .3s, border-color .3s;
+    }
+    #status-bar .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      header { padding: 8px 10px; }
+      .url-bar { order: 10; flex-basis: 100%; }
+      .landing-cards { flex-direction: column; align-items: center; }
+      .btn { padding: 7px 12px; font-size: .78rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo" id="logo-btn" title="Back to home">
+      <img src="proxy-logo.png" alt="Proxy Browser Logo" class="logo-img" />
+      <span>Proxy</span>
+    </div>
+
+    <form class="url-bar" id="main-form" autocomplete="off">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10A15.3 15.3 0 0 1 12 2z"/>
+      </svg>
+      <input id="url-input" type="text"
+        placeholder="Enter a URL or search with DuckDuckGo…"
+        spellcheck="false" />
+      <button class="btn btn-primary" type="submit" id="go-btn">&#9654; Go</button>
+      <button class="btn btn-blue" type="button" id="search-btn">&#128269; Search</button>
+      <button class="btn btn-blue" type="button" id="images-btn" title="Image search">🖼️ Images</button>
+      <button class="btn btn-ghost" type="button" id="media-btn" title="Show media gallery">🎬 Media</button>
+      <button class="btn btn-ghost" type="button" id="aboutblank-btn" title="Open in about:blank tab">📄 about:blank</button>
+    </form>
+
+    <div class="pill-toggle">
+      <button id="mode-direct" title="Load directly in iframe (may be blocked)">Direct</button>
+      <button id="mode-fetch" class="active" title="Fetch via CORS proxy (recommended)">Fetch</button>
+    </div>
+
+    <div class="bookmark-actions">
+      <button class="btn btn-ghost" type="button" id="save-bookmark-btn" title="Save current URL bookmark">Save</button>
+      <button class="btn btn-ghost" type="button" id="bookmarks-btn" title="Show bookmarks">Bookmarks</button>
+    </div>
+
+    <div class="theme-switch">
+      <span class="theme-icon sun">&#9728;</span>
+      <span class="theme-icon moon">&#9790;</span>
+      <input type="checkbox" id="theme-toggle" />
+      <label for="theme-toggle"></label>
+    </div>
+  </header>
+
+  <div id="bookmarks-panel" class="bookmarks-panel" hidden>
+    <div class="bookmarks-head">
+      <span>Saved bookmarks</span>
+      <button class="btn btn-ghost btn-sm" type="button" id="clear-bookmarks-btn">Clear</button>
+    </div>
+    <div id="bookmarks-list" class="bookmarks-list"></div>
+  </div>
+
+  <!-- Landing -->
+  <div class="landing" id="landing">
+    <div class="landing-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+    </div>
+    <h2>Web Proxy</h2>
+
+    <div class="landing-cards">
+      <div class="landing-card">
+        <div class="card-icon">&#127760;</div>
+        <h3>Browse</h3>
+        <p>Type any URL and hit <kbd>Go</kbd> to load it</p>
+      </div>
+      <div class="landing-card">
+        <div class="card-icon">&#128269;</div>
+        <h3>Search</h3>
+        <p>Type keywords and hit <kbd>Search</kbd> for DuckDuckGo</p>
+      </div>
+      <div class="landing-card">
+        <div class="card-icon">&#9881;</div>
+        <h3>Modes</h3>
+        <p><strong>Fetch</strong> mode recommended. <strong>Direct</strong> if needed</p>
+      </div>
+    </div>
+
+    <div class="shortcuts">
+      <span><kbd>Enter</kbd> = Go</span>
+      <span><kbd>Ctrl+L</kbd> = Focus URL bar</span>
+    </div>
+  </div>
+
+  <iframe id="content-frame" allowfullscreen></iframe>
+
+  <div id="status-bar">
+    <span><span class="dot"></span><span id="status-text">Ready</span></span>
+    <span id="mode-label">Mode: Fetch</span>
+  </div>
+
+  <script>
+    /* ── Elements ── */
+    const form      = document.getElementById('main-form');
+    const input     = document.getElementById('url-input');
+    const goBtn     = document.getElementById('go-btn');
+    const searchBtn = document.getElementById('search-btn');
+    const frame     = document.getElementById('content-frame');
+    const landing   = document.getElementById('landing');
+    const statusTxt = document.getElementById('status-text');
+    const modeLabel = document.getElementById('mode-label');
+    const modeDirect = document.getElementById('mode-direct');
+    const modeFetch  = document.getElementById('mode-fetch');
+    const themeToggle = document.getElementById('theme-toggle');
+    const saveBookmarkBtn = document.getElementById('save-bookmark-btn');
+    const bookmarksBtn = document.getElementById('bookmarks-btn');
+    const bookmarksPanel = document.getElementById('bookmarks-panel');
+    const bookmarksList = document.getElementById('bookmarks-list');
+    const clearBookmarksBtn = document.getElementById('clear-bookmarks-btn');
+    const aboutBlankBtn = document.getElementById('aboutblank-btn');
+
+    let mode = 'fetch';
+    const BOOKMARKS_KEY = 'proxy-bookmarks-v1';
+    let bookmarks = [];
+
+    /* ── about:blank cloak ── */
+    aboutBlankBtn.addEventListener('click', function() {
+      const win = window.open('about:blank', '_blank');
+      if (win) {
+        win.document.open();
+        win.document.write(
+          '<!DOCTYPE html><html><head><title>New Tab</title></head>' +
+          '<body style="margin:0;overflow:hidden;">' +
+          '<iframe src="' + window.location.href + '" style="border:none;width:100%;height:100vh;"></iframe>' +
+          '</body></html>'
+        );
+        win.document.close();
+      }
+    });
+
+    /* ── Logo → back to landing ── */
+    document.getElementById('logo-btn').addEventListener('click', function() {
+      frame.style.display = 'none';
+      frame.removeAttribute('src');
+      frame.removeAttribute('srcdoc');
+      landing.style.display = '';
+      input.value = '';
+      statusTxt.textContent = 'Ready';
+    });
+
+    /* ── Theme ── */
+    const savedTheme = localStorage.getItem('proxy-theme') || 'dark';
+    applyTheme(savedTheme);
+
+    themeToggle.addEventListener('change', () => {
+      const t = themeToggle.checked ? 'light' : 'dark';
+      applyTheme(t);
+      localStorage.setItem('proxy-theme', t);
+    });
+
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      themeToggle.checked = (t === 'light');
+    }
+
+    /* ── Keyboard shortcut: Ctrl+L ── */
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'l') {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    });
+
+    /* ── Mode toggle ── */
+    modeDirect.addEventListener('click', () => setMode('direct'));
+    modeFetch.addEventListener('click',  () => setMode('fetch'));
+
+    function setMode(m) {
+      mode = m;
+      modeDirect.classList.toggle('active', m === 'direct');
+      modeFetch.classList.toggle('active',  m === 'fetch');
+      modeLabel.textContent = 'Mode: ' + (m === 'direct' ? 'Direct' : 'Fetch');
+    }
+
+    /* ── Helpers ── */
+    function isUrl(str) {
+      const s = str.trim();
+      if (/^https?:\/\//i.test(s)) return true;
+      if (/^[^\s]+\.[a-z]{2,}/i.test(s)) return true;
+      return false;
+    }
+
+    function normalizeUrl(raw) {
+      let url = raw.trim();
+      if (!url) return '';
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      try { new URL(url); } catch { return ''; }
+
+      // steam.com may not resolve on some networks; use the canonical web store host.
+      try {
+        const u = new URL(url);
+        if (/^(www\.)?steam\.com$/i.test(u.hostname)) {
+          u.hostname = 'store.steampowered.com';
+          url = u.toString();
+        }
+        if (/^(www\.)?gnmath\.com$/i.test(u.hostname)) {
+          u.hostname = 'gn-math.com';
+          url = u.toString();
+        }
+      } catch {}
+
+      return url;
+    }
+
+    function escapeHtml(str) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(str));
+      return d.innerHTML;
+    }
+
+    function showFrame() {
+      landing.style.display = 'none';
+      frame.style.display = 'block';
+    }
+
+    function loadBookmarks() {
+      try {
+        const raw = localStorage.getItem(BOOKMARKS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        bookmarks = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        bookmarks = [];
+      }
+      renderBookmarks();
+    }
+
+    function persistBookmarks() {
+      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+    }
+
+    function bookmarkTitleFromUrl(url) {
+      try {
+        const u = new URL(url);
+        return u.hostname + (u.pathname && u.pathname !== '/' ? u.pathname : '');
+      } catch {
+        return url;
+      }
+    }
+
+    function renderBookmarks() {
+      if (!bookmarks.length) {
+        bookmarksList.innerHTML = '<div class="bookmark-empty">No bookmarks yet. Open a page and click <strong>Save</strong>.</div>';
+        return;
+      }
+      bookmarksList.innerHTML = bookmarks.map((b, i) => {
+        return '<div class="bookmark-item">' +
+          '<div class="bookmark-title" title="' + escapeHtml(b.title) + '">' + escapeHtml(b.title) + '</div>' +
+          '<div class="bookmark-actions-row">' +
+            '<button class="btn btn-primary" type="button" data-open-bookmark="' + i + '" style="padding:5px 10px;font-size:.72rem;">Open</button>' +
+            '<button class="btn" type="button" data-del-bookmark="' + i + '" style="padding:5px 10px;font-size:.72rem;background:var(--danger);">Del</button>' +
+          '</div>' +
+          '<div class="bookmark-url" title="' + escapeHtml(b.url) + '">' + escapeHtml(b.url) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function addBookmark(url) {
+      const normalized = normalizeUrl(url);
+      if (!normalized) {
+        statusTxt.textContent = 'Invalid URL for bookmark';
+        return;
+      }
+      const idx = bookmarks.findIndex(b => b.url === normalized);
+      const item = { title: bookmarkTitleFromUrl(normalized), url: normalized };
+      if (idx >= 0) bookmarks[idx] = item;
+      else bookmarks.unshift(item);
+      persistBookmarks();
+      renderBookmarks();
+      statusTxt.textContent = 'Saved bookmark';
+    }
+
+    function toggleBookmarksPanel(show) {
+      if (typeof show === 'boolean') bookmarksPanel.hidden = !show;
+      else bookmarksPanel.hidden = !bookmarksPanel.hidden;
+    }
+
+    /* ── DuckDuckGo search (via local server) ── */
+    async function ddgSearch(query) {
+      goBtn.disabled = true;
+      searchBtn.disabled = true;
+      statusTxt.textContent = 'Searching: ' + query.trim() + ' …';
+
+      try {
+        const q = query.trim();
+        const resp = await fetch('/search?q=' + encodeURIComponent(q));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const results = data.results || [];
+
+        // Best-effort: fetch image thumbnails
+        let images = [];
+        try {
+          const imgResp = await fetch('/images?q=' + encodeURIComponent(q) + '&limit=12');
+          if (imgResp.ok) {
+            const imgData = await imgResp.json();
+            images = (imgData && imgData.images) ? imgData.images : [];
+          }
+        } catch {}
+
+        showFrame();
+
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const bg     = isDark ? '#0f0f1a' : '#f0f2f5';
+        const cardBg = isDark ? '#1c1c30' : '#ffffff';
+        const text   = isDark ? '#e4e4f0' : '#1a1a2e';
+        const dim    = isDark ? '#7a7a9e' : '#5a5a7a';
+        const accent = '#7c5cfc';
+        const border = isDark ? '#2a2a45' : '#d8dce3';
+
+        let resultsHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' +
+          'body{font-family:Segoe UI,system-ui,sans-serif;background:' + bg + ';color:' + text + ';padding:20px 30px;margin:0}' +
+          '.search-header{font-size:1.1rem;color:' + dim + ';margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid ' + border + '}' +
+          '.search-header strong{color:' + accent + '}' +
+          '.img-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0 18px}' +
+          '.img-card{background:' + cardBg + ';border:1px solid ' + border + ';border-radius:10px;overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .15s}' +
+          '.img-card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.12)}' +
+          '.img-card img{width:100%;height:84px;object-fit:cover;display:block;background:#000}' +
+          '.img-cap{padding:6px 8px;font-size:.7rem;color:' + dim + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+          '.result-card{background:' + cardBg + ';border:1px solid ' + border + ';border-radius:10px;padding:16px 20px;margin-bottom:12px;transition:transform .15s,box-shadow .15s;cursor:pointer}' +
+          '.result-card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.12)}' +
+          '.result-row{display:flex;align-items:center;gap:10px;margin-bottom:4px}' +
+          '.favicon{width:18px;height:18px;border-radius:4px;flex:0 0 auto;background:' + border + ';}' +
+          '.result-title{font-size:1rem;font-weight:600;color:' + accent + ';margin-bottom:4px}' +
+          '.result-url{font-size:.75rem;color:' + dim + ';margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+          '.result-snippet{font-size:.85rem;color:' + dim + ';line-height:1.6}' +
+          '.no-results{text-align:center;padding:60px 20px;color:' + dim + '}' +
+          '.no-results h2{font-size:1.4rem;margin-bottom:8px;color:' + text + '}' +
+          '@media (max-width: 900px){.img-grid{grid-template-columns:repeat(4,1fr)} .img-card img{height:96px}}' +
+          '@media (max-width: 560px){.img-grid{grid-template-columns:repeat(2,1fr)} .img-card img{height:120px}}' +
+          '</style></head><body>';
+
+        resultsHtml += '<div class="search-header">Results for <strong>' + escapeHtml(q) + '</strong></div>';
+
+        if (images && images.length) {
+          resultsHtml += '<div class="img-grid">';
+          images.forEach((im, i) => {
+            const thumb = im.thumbnail || im.image || '';
+            const cap = im.title || im.source || 'Image';
+            resultsHtml += '<div class="img-card" data-img-idx="' + i + '">' +
+              '<img loading="lazy" src="' + escapeHtml(thumb) + '" alt="" />' +
+              '<div class="img-cap">' + escapeHtml(cap) + '</div>' +
+            '</div>';
+          });
+          resultsHtml += '</div>';
+        }
+
+        if (results.length === 0) {
+          // Try to show any results from backend, even if structure is unexpected
+          if (data && Array.isArray(data.results) && data.results.length > 0) {
+            data.results.forEach((r, i) => {
+              let host = '';
+              try { host = (new URL(r.url)).origin; } catch {}
+              const fav = host ? ('https://www.google.com/s2/favicons?sz=64&domain_url=' + encodeURIComponent(host)) : '';
+              resultsHtml += '<div class="result-card" data-idx="' + i + '">' +
+                '<div class="result-row">' +
+                  (fav ? '<img class="favicon" src="' + escapeHtml(fav) + '" alt="" loading="lazy" />' : '') +
+                  '<div class="result-title" style="margin:0">' + escapeHtml(r.title) + '</div>' +
+                '</div>' +
+                '<div class="result-url">' + escapeHtml(r.url) + '</div>' +
+                (r.snippet ? '<div class="result-snippet">' + escapeHtml(r.snippet) + '</div>' : '') +
+                '</div>';
+            });
+          } else {
+            resultsHtml += '<div class="no-results"><h2>No results found</h2><p>Try different keywords</p>';
+            resultsHtml += '<pre style="background:' + cardBg + ';color:' + dim + ';padding:8px;border-radius:8px;margin-top:12px;max-width:100%;overflow:auto;font-size:.8rem;">' + escapeHtml(JSON.stringify(data, null, 2)) + '</pre>';
+            resultsHtml += '</div>';
+          }
+        } else {
+          results.forEach((r, i) => {
+            let host = '';
+            try { host = (new URL(r.url)).origin; } catch {}
+            const fav = host ? ('https://www.google.com/s2/favicons?sz=64&domain_url=' + encodeURIComponent(host)) : '';
+            resultsHtml += '<div class="result-card" data-idx="' + i + '">' +
+              '<div class="result-row">' +
+                (fav ? '<img class="favicon" src="' + escapeHtml(fav) + '" alt="" loading="lazy" />' : '') +
+                '<div class="result-title" style="margin:0">' + escapeHtml(r.title) + '</div>' +
+              '</div>' +
+              '<div class="result-url">' + escapeHtml(r.url) + '</div>' +
+              (r.snippet ? '<div class="result-snippet">' + escapeHtml(r.snippet) + '</div>' : '') +
+              '</div>';
+          });
+        }
+
+        resultsHtml += '<script>var RESULTS=' + JSON.stringify(results.map(r => r.url)) + '; var IMAGES=' + JSON.stringify(images.map(im => ({ image: im.image, url: im.url || im.image || im.thumbnail })) ) + ';<\/script>';
+        resultsHtml += '</body></html>';
+        frame.srcdoc = resultsHtml;
+
+        // Intercept clicks on results to load in proxy
+        frame.onload = function() {
+          try {
+            frame.contentDocument.addEventListener('click', function(e) {
+              const img = e.target.closest('.img-card');
+              if (img) {
+                const idx = parseInt(img.getAttribute('data-img-idx'));
+                const item = frame.contentWindow.IMAGES && frame.contentWindow.IMAGES[idx];
+                const url = item && (item.url || item.image);
+                if (url) window.parent.postMessage({ type: 'navigate', url: url }, '*');
+                return;
+              }
+              const card = e.target.closest('.result-card');
+              if (card) {
+                const idx = parseInt(card.getAttribute('data-idx'));
+                const url = frame.contentWindow.RESULTS[idx];
+                if (url) {
+                  window.parent.postMessage({ type: 'navigate', url: url }, '*');
+                }
+              }
+            });
+          } catch {}
+          frame.onload = null;
+        };
+
+        statusTxt.textContent = results.length + ' results for "' + query.trim() + '"';
+      } catch (err) {
+        showFrame();
+        frame.srcdoc =
+          '<div style="font-family:sans-serif;padding:40px;text-align:center;color:#888;">' +
+          '<h2 style="color:#cc0000;">Search failed</h2>' +
+          '<p>' + escapeHtml(err.message) + '</p></div>';
+        statusTxt.textContent = 'Search failed';
+      }
+
+      goBtn.disabled = false;
+      searchBtn.disabled = false;
+    }
+
+    // Listen for navigation/pushstate messages from the proxied iframe
+    var lastProxyOrigin = '';
+    window.addEventListener('message', function(e) {
+      if (!e.data) return;
+      if (e.data.type === 'navigate' && e.data.url) {
+        input.value = e.data.url;
+        loadPage(e.data.url);
+      } else if (e.data.type === 'pushstate' && e.data.url) {
+        // Page navigated internally (SPA route change) — just update URL bar
+        input.value = e.data.url;
+        statusTxt.textContent = 'Navigated: ' + e.data.url;
+      } else if (e.data.type === 'beforeunload' && e.data.origin) {
+        lastProxyOrigin = e.data.origin;
+      }
+    });
+
+    // Detect when iframe navigates away from proxy (cross-origin) and recover
+    frame.addEventListener('load', function() {
+      try {
+        // If we can access location.href, it's same-origin (good)
+        var iframeHref = frame.contentWindow.location.href;
+      } catch(e) {
+        // Cross-origin! The iframe left our proxy. Try to recover.
+        if (lastProxyOrigin) {
+          var recoverUrl = lastProxyOrigin + '/';
+          statusTxt.textContent = 'Redirecting through proxy...';
+          frame.src = '/proxy?url=' + encodeURIComponent(recoverUrl);
+          lastProxyOrigin = '';
+        }
+      }
+    });
+
+    // Bookmarks: init and interactions
+    loadBookmarks();
+
+    saveBookmarkBtn.addEventListener('click', function() {
+      const candidate = input.value.trim();
+      if (!candidate || !isUrl(candidate)) {
+        statusTxt.textContent = 'Enter or open a URL first';
+        return;
+      }
+      addBookmark(candidate);
+    });
+
+    bookmarksBtn.addEventListener('click', function() {
+      toggleBookmarksPanel();
+    });
+
+    clearBookmarksBtn.addEventListener('click', function() {
+      bookmarks = [];
+      persistBookmarks();
+      renderBookmarks();
+      statusTxt.textContent = 'Bookmarks cleared';
+    });
+
+    bookmarksList.addEventListener('click', function(e) {
+      const openBtn = e.target.closest('[data-open-bookmark]');
+      const delBtn = e.target.closest('[data-del-bookmark]');
+      if (openBtn) {
+        const idx = parseInt(openBtn.getAttribute('data-open-bookmark'), 10);
+        const b = bookmarks[idx];
+        if (b) {
+          input.value = b.url;
+          if (mode === 'direct') loadDirect(b.url);
+          else loadPage(b.url);
+        }
+      }
+      if (delBtn) {
+        const idx = parseInt(delBtn.getAttribute('data-del-bookmark'), 10);
+        if (!Number.isNaN(idx)) {
+          bookmarks.splice(idx, 1);
+          persistBookmarks();
+          renderBookmarks();
+          statusTxt.textContent = 'Bookmark removed';
+        }
+      }
+    });
+
+    document.addEventListener('click', function(e) {
+      if (bookmarksPanel.hidden) return;
+      if (bookmarksPanel.contains(e.target) || bookmarksBtn.contains(e.target)) return;
+      toggleBookmarksPanel(false);
+    });
+
+    /* ── Load page via local server proxy ── */
+    function loadPage(url) {
+      showFrame();
+      goBtn.disabled = true;
+      statusTxt.textContent = 'Loading ' + url + ' …';
+      frame.removeAttribute('srcdoc');
+
+      // Detect YouTube video URLs and use the embed player for reliable playback
+      var ytMatch = url.match(/(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/);
+      if (ytMatch) {
+        var videoId = ytMatch[1];
+        frame.src = 'https://www.youtube.com/embed/' + videoId + '?autoplay=1&rel=0';
+        frame.onload = function() {
+          statusTxt.textContent = 'YouTube: ' + videoId;
+          goBtn.disabled = false;
+          frame.onload = null;
+        };
+        return;
+      }
+
+      frame.src = '/proxy?url=' + encodeURIComponent(url);
+      frame.onload = function() {
+        statusTxt.textContent = 'Loaded: ' + url;
+        goBtn.disabled = false;
+        // Sync URL bar if iframe navigated to a new proxy URL
+        try {
+          var iframeSrc = frame.contentWindow.location.href;
+          var m = iframeSrc.match(/[?&]url=([^&]+)/);
+          if (m) input.value = decodeURIComponent(m[1]);
+        } catch(ex) {}
+        frame.onload = null;
+      };
+    }
+
+    /* ── Direct mode: iframe src ── */
+    function loadDirect(url) {
+      showFrame();
+      frame.removeAttribute('srcdoc');
+      frame.src = url;
+      statusTxt.textContent = 'Loaded (direct): ' + url;
+    }
+
+    /* ── Form submit = Go ── */
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const raw = input.value.trim();
+      if (!raw) { statusTxt.textContent = 'Enter a URL or search term'; return; }
+
+      if (isUrl(raw)) {
+        const url = normalizeUrl(raw);
+        if (!url) { statusTxt.textContent = 'Invalid URL'; return; }
+        input.value = url;
+        if (mode === 'direct') loadDirect(url);
+        else loadPage(url);
+      } else {
+        ddgSearch(raw);
+      }
+    });
+
+    /* ── Search button ── */
+    searchBtn.addEventListener('click', function () {
+      const raw = input.value.trim();
+      if (!raw) { statusTxt.textContent = 'Enter something to search'; return; }
+      ddgSearch(raw);
+    });
+  </script>
+
+</body>
+</html>
